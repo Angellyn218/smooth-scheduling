@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
+import { after } from "next/server";
 import { db } from "@/lib/db/client";
 
 /**
@@ -33,7 +34,39 @@ export const auth = betterAuth({
       prompt: "select_account consent",
     },
   },
+  databaseHooks: {
+    account: {
+      // First Google sign-in, and every later one (Better Auth updates the
+      // account with fresh tokens on each sign-in).
+      create: { after: async (account, ctx) => connectAfterSignIn(account, ctx?.path) },
+      update: { after: async (account, ctx) => connectAfterSignIn(account, ctx?.path) },
+    },
+  },
   // Must be last: lets server actions set auth cookies.
   plugins: [nextCookies()],
 });
 
+/**
+ * Syncs and watches the user's calendars after a Google sign-in (US-25).
+ *
+ * Only reacts to the OAuth callback. Account updates also happen when an access
+ * token is refreshed, and connecting there would loop back into a refresh.
+ * Runs after the response so sign-in never waits on the Google API.
+ */
+function connectAfterSignIn(account: { providerId: string; userId: string }, path: string | undefined) {
+  if (account.providerId !== "google" || !path?.startsWith("/callback")) return;
+
+  const run = async () => {
+    // Dynamic import avoids a load-time cycle (google-connect -> google client -> auth).
+    const { connectGoogleCalendars } = await import("@/server/google-connect");
+    await connectGoogleCalendars(account.userId);
+  };
+  const task = () => run().catch((err) => console.error("Google connect after sign-in failed", err));
+
+  try {
+    after(task);
+  } catch {
+    // Outside a Next.js request (e.g. a script): just run it.
+    void task();
+  }
+}
