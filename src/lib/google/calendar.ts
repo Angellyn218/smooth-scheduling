@@ -4,7 +4,10 @@ import type { calendar_v3 } from "googleapis";
 import { getCalendarClient } from "./client";
 import { APP_MARKER_KEY, normalizeEvent, type NormalizedEvent } from "./normalize";
 
+import { chunkCalendarIds, parseFreeBusyResponse, type CalendarFreeBusy } from "./free-busy";
+
 export { APP_MARKER_KEY, normalizeEvent, type NormalizedEvent } from "./normalize";
+export { isFreeBusyOnly, type BusyInterval, type CalendarFreeBusy } from "./free-busy";
 
 export type GoogleCalendarSummary = {
   id: string;
@@ -83,6 +86,44 @@ export async function listEventsInWindow(
     }
     pageToken = res.data.nextPageToken ?? undefined;
   } while (pageToken);
+
+  return out;
+}
+
+/**
+ * Reads busy intervals for calendars you can only see free/busy for
+ * (accessRole "freeBusyReader"; see isFreeBusyOnly). Returns one entry per
+ * calendar, in input order. Queries in groups of 50, Google's per-request limit.
+ *
+ * A calendar Google can't read comes back with `errors`, not as free; the
+ * caller decides what to do with it. A failed request (auth, quota) throws.
+ *
+ * Note: FreeBusy omits events marked "show as free", which includes most
+ * all-day events, so US-22 can't be applied to these calendars.
+ */
+export async function getFreeBusy(
+  userId: string,
+  calendarIds: string[],
+  timeMin: Date,
+  timeMax: Date,
+): Promise<CalendarFreeBusy[]> {
+  if (timeMax <= timeMin) throw new Error("getFreeBusy: timeMax must be after timeMin");
+
+  const cal = await getCalendarClient(userId);
+  const out: CalendarFreeBusy[] = [];
+
+  // Sequential, to keep Google quota use gentle.
+  for (const ids of chunkCalendarIds(calendarIds)) {
+    const res = await cal.freebusy.query({
+      requestBody: {
+        timeMin: timeMin.toISOString(),
+        timeMax: timeMax.toISOString(),
+        timeZone: "UTC",
+        items: ids.map((id) => ({ id })),
+      },
+    });
+    out.push(...parseFreeBusyResponse(res.data, ids));
+  }
 
   return out;
 }
