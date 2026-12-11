@@ -1,0 +1,1 @@
+ALTER TABLE "replan_runs" ADD COLUMN "task_change" jsonb;

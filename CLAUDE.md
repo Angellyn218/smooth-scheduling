@@ -93,6 +93,7 @@ src/
 - Any task add/edit/complete/delete triggers a re-plan automatically, with no approval step (US-17).
 - New or changed Google events also trigger a re-plan (US-25).
 - Every re-plan produces a "what moved" summary (old → new time) (US-18) and supports one-step undo (US-19).
+- Undo reverses the **latest task change** (add, edit, complete, delete, lock, unlock) and re-plans, so tasks move back. Only one step, once. Calendar-driven re-plans are never undone, but don't block undoing the task change before them. A task change and its re-plan commit in one transaction.
 - Completing a task frees its time (US-20).
 - Never silently drop a task. Anything that can't fit in the window or before its deadline is returned as flagged.
 

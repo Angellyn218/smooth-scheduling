@@ -54,5 +54,8 @@ export type {
   MovedItem,
   ScheduleSnapshot,
   SnapshotBlock,
+  TaskChange,
+  TaskChangeKind,
+  TaskSnapshot,
   TimeRange,
 } from "./schema/json-types";
