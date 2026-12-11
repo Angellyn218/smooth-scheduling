@@ -77,8 +77,8 @@ src/
 
 ### Priority
 - Score **1 = highest, 5 = lowest** (US-12).
-- A task with a deadline **less than 24 hours away** outranks every task scored 2–5 (US-13).
-- A score-1 task keeps its place, but if it is longer than the urgent task's duration + 1 hour, it is split so the urgent task fits before its deadline (US-13). *(The "+1 hour" interpretation is pending confirmation.)*
+- A task with a deadline **less than 24 hours away** is urgent and outranks every other task, score 1 included. Urgent tasks go soonest-deadline first (US-13).
+- An urgent task aims to **finish at least 1 hour before its deadline**; if that can't fit, it falls back to the real deadline before being flagged. Displaced tasks (score 1 included) move to the next free time, which may be tomorrow (US-13).
 - Tasks without a deadline rank on score alone. Ties go to the earlier deadline (US-14).
 - Higher-priority tasks may bump lower-priority tasks later; events and locked tasks are never bumped (US-15).
 
