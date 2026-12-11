@@ -5,6 +5,8 @@ import { db } from "@/lib/db/client";
 import { account, googleSyncState } from "@/lib/db/schema";
 import { syncCalendar } from "@/lib/google/sync";
 import { connectGoogleCalendars } from "@/server/google-connect";
+import { syncBlocksToGoogle } from "@/server/google-write-back";
+import { replan } from "@/server/replan";
 
 /** Room for several users' Google calls (seconds). */
 export const maxDuration = 60;
@@ -17,6 +19,9 @@ export const maxDuration = 60;
  *    was never connected (connectGoogleCalendars is idempotent).
  * 2. Run an incremental sync for each calendar as a safety net, in case a push
  *    notification was lost.
+ * 3. Re-plan, even if nothing changed: `now` moved, so the 7-day window did
+ *    too, and unfinished tasks from yesterday roll forward.
+ * 4. Write changes to Google, retrying anything that failed earlier.
  *
  * Vercel sends `Authorization: Bearer <CRON_SECRET>`. Errors are isolated per user.
  */
@@ -31,7 +36,15 @@ export async function GET(req: NextRequest) {
     .from(account)
     .where(eq(account.providerId, "google"));
 
-  const summary = { users: users.length, channelsCreated: 0, calendarsSynced: 0, availabilityChanged: 0, errors: 0 };
+  const summary = {
+    users: users.length,
+    channelsCreated: 0,
+    calendarsSynced: 0,
+    availabilityChanged: 0,
+    replanned: 0,
+    googleWrites: 0,
+    errors: 0,
+  };
 
   for (const { userId } of users) {
     try {
@@ -55,8 +68,11 @@ export async function GET(req: NextRequest) {
         }
       }
 
-      // TODO: daily re-plan for this user (server/replan.ts) once it exists.
-      // Run it even if nothing changed: "now" moved, so the 7-day window did too.
+      const plan = await replan(userId, "cron", now);
+      summary.replanned++;
+      const written = await syncBlocksToGoogle(userId, { deletedGoogleEventIds: plan.deletedGoogleEventIds }, now);
+      summary.googleWrites += written.created + written.updated + written.deleted;
+      summary.errors += written.errors;
     } catch (err) {
       summary.errors++;
       console.error("Cron maintenance failed", { userId, err });
