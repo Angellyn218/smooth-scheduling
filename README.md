@@ -27,7 +27,7 @@ Every scheduled item gets a 10-minute buffer in the MVP; changing it is a future
 
 | ID | User story | Acceptance criteria |
 | --- | --- | --- |
-| US-06 | As a user, I want 10 minutes of buffer between scheduled items, so I'm not rushing from one thing to the next. | The scheduler leaves at least 10 minutes between any task and the event or task next to it. |
+| US-06 | As a user, I want 15 minutes of default buffer between scheduled items, so I'm not rushing from one thing to the next. | The scheduler leaves at least 10 minutes between any task and the event or task next to it. |
 | US-07 | As a user, I want buffers counted when finding free time, so tasks never overlap the gap I need. | Free slots are calculated after subtracting buffers on both sides of each event. |
 
 ### Task splitting
