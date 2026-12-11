@@ -73,7 +73,7 @@ src/
 - Planning window: **7 days ahead** from `now` (US-28).
 - Any time not covered by an event is available; there are no working hours in the MVP (US-27).
 - **All-day Google events block the entire day** (US-22).
-- **Buffer: 10 minutes** before and after every event and scheduled task (US-06, US-07). Subtract buffers before computing free slots.
+- **Buffer: 15 minutes** (default) before and after every event and scheduled task (US-06, US-07). Subtract buffers before computing free slots.
 
 ### Priority
 - Score **1 = highest, 5 = lowest** (US-12).
