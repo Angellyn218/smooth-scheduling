@@ -74,6 +74,7 @@ src/
 - Any time not covered by an event is available; there are no working hours in the MVP (US-27).
 - **All-day Google events block the entire day** (US-22).
 - **Buffer: 15 minutes** (default) before and after every event and scheduled task (US-06, US-07). Subtract buffers before computing free slots.
+- **Scheduled tasks start on quarter hours** (:00, :15, :30, :45 on the user's clock), rounded up after buffers. Locked tasks and events keep their exact times.
 
 ### Priority
 - Score **1 = highest, 5 = lowest** (US-12).

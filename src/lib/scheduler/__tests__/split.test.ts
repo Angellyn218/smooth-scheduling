@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitTask } from "../split";
+import { alignSlotStarts, fitTask } from "../split";
 import type { Interval } from "../types";
 
 const at = (hhmm: string) => new Date(`2026-12-14T${hhmm}:00Z`);
@@ -54,5 +54,27 @@ describe("fitTask", () => {
 
   it("returns null when there are no slots", () => {
     expect(fitTask([], 30, 15, true)).toBeNull();
+  });
+});
+
+describe("alignSlotStarts", () => {
+  it("rounds each slot's start up to the next quarter hour and keeps its end", () => {
+    expect(fmt(alignSlotStarts([slot("09:07", "10:00"), slot("10:47", "12:03")], 15))).toEqual([
+      "09:15-10:00",
+      "11:00-12:03",
+    ]);
+  });
+
+  it("leaves starts already on a quarter hour alone", () => {
+    expect(fmt(alignSlotStarts([slot("09:00", "09:20"), slot("09:45", "10:00")], 15))).toEqual(["09:00-09:20", "09:45-10:00"]);
+  });
+
+  it("drops slots that rounding leaves empty", () => {
+    expect(fmt(alignSlotStarts([slot("09:01", "09:14"), slot("09:20", "09:30")], 15))).toEqual([]);
+  });
+
+  it("rounds seconds up too", () => {
+    const s = { start: new Date("2026-12-14T09:00:30Z"), end: at("10:00") };
+    expect(fmt(alignSlotStarts([s], 15))).toEqual(["09:15-10:00"]);
   });
 });

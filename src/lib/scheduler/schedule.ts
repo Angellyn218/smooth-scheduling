@@ -1,7 +1,7 @@
 import { computeFreeSlots, planningWindow } from "./availability";
 import { diffPlacements } from "./moved";
 import { isUrgent, rankTasks } from "./priority";
-import { fitTask } from "./split";
+import { alignSlotStarts, fitTask } from "./split";
 import type {
   BusyBlock,
   FlagReason,
@@ -15,6 +15,9 @@ import type {
 
 const MINUTE_MS = 60 * 1000;
 
+/** Placed blocks start on quarter hours (:00, :15, :30, :45). */
+export const START_STEP_MINUTES = 15;
+
 /** US-13: urgent tasks aim to finish this long before their deadline. */
 export const URGENT_MARGIN_MINUTES = 60;
 
@@ -25,7 +28,7 @@ export const URGENT_MARGIN_MINUTES = 60;
  * 2. Blocks already in progress at `now` are kept, so the task you're working
  *    on doesn't jump; the rest of that task is placed after.
  * 3. Other tasks are placed one by one in priority order (see priority.ts),
- *    each in the earliest free time that fits, split if needed (US-08) and
+ *    each in the earliest free time that fits, starting on a quarter hour, split if needed (US-08) and
  *    finished before its deadline (US-11). Urgent tasks aim to finish an hour
  *    early, falling back to the real deadline (US-13). Placing from scratch in
  *    priority order is what bumps lower-priority tasks later (US-15).
@@ -74,7 +77,10 @@ export function schedule(input: ScheduleInput): ScheduleResult {
       continue;
     }
 
-    const free = computeFreeSlots({ now, timeZone, windowDays, bufferMinutes, busy });
+    const free = alignSlotStarts(
+      computeFreeSlots({ now, timeZone, windowDays, bufferMinutes, busy }),
+      START_STEP_MINUTES,
+    );
     const fitBy = (limit: Date | null) => fitTask(limit ? clipTo(free, limit) : free, minutes, minChunkMinutes, t.splittable);
     const withMargin =
       t.deadline && isUrgent(t, now) ? fitBy(new Date(t.deadline.getTime() - URGENT_MARGIN_MINUTES * MINUTE_MS)) : null;

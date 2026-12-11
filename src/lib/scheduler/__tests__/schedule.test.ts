@@ -79,6 +79,44 @@ describe("schedule: placement", () => {
   });
 });
 
+describe("schedule: quarter-hour starts", () => {
+  it("starts a task at the next quarter hour after now", () => {
+    expect(placed(run([task("a")], { now: new Date("2026-12-14T09:07:00Z") }))).toEqual(["a 09:15-10:15 1/1"]);
+  });
+
+  it("starts a task at the next quarter hour after an event's buffer", () => {
+    // The meeting ends 10:32; with the buffer the earliest is 10:47, rounded to 11:00.
+    expect(placed(run([task("a", { remainingMinutes: 30 })], { events: [event("09:00", "10:32")] }))).toEqual([
+      "a 11:00-11:30 1/1",
+    ]);
+  });
+
+  it("starts every split chunk on a quarter hour", () => {
+    const events = [event("09:50", "10:02"), event("11:13", "23:59")];
+    // Free 09:00-09:35 and 10:17-10:58; the second rounds to 10:30.
+    const r = run([task("a", { remainingMinutes: 60 })], { events });
+    expect(placed(r)).toEqual(["a 09:00-09:35 1/2", "a 10:30-10:55 2/2"]);
+    for (const p of r.placements) expect(p.start.getUTCMinutes() % 15).toBe(0);
+  });
+
+  it("uses quarter hours on the user's own clock, including half-hour and 45-minute zones", () => {
+    for (const timeZone of ["Asia/Kolkata", "Asia/Kathmandu", "Pacific/Chatham"]) {
+      const r = run([task("a")], { timeZone, now: new Date("2026-12-14T09:07:00Z") });
+      const local = new Intl.DateTimeFormat("en-US", { timeZone, minute: "2-digit" }).format(r.placements[0]!.start);
+      expect(Number(local) % 15, timeZone).toBe(0);
+    }
+  });
+
+  it("keeps locked tasks and blocks in progress at their exact times", () => {
+    const locked = task("fixed", { locked: { start: at("12:07"), end: at("12:52") } });
+    const r = run([locked, task("a", { remainingMinutes: 60 })], {
+      now: new Date("2026-12-14T09:07:00Z"),
+      previous: [prev("a", "08:32", "09:32")],
+    });
+    expect(placed(r)).toEqual(["a 08:32-09:32 1/2", "a 10:00-10:35 2/2", "fixed 12:07-12:52 1/1"]);
+  });
+});
+
 describe("schedule: priority", () => {
   it("US-12: places the higher-priority task first", () => {
     expect(placed(run([task("low", { priority: 3 }), task("high", { priority: 1 })]))).toEqual([

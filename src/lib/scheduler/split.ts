@@ -9,6 +9,24 @@ const chunkAt = (start: Date, minutes: number): Interval => ({
 });
 
 /**
+ * Rounds each slot's start up to the next multiple of `stepMinutes`, so tasks
+ * start on round times (e.g. :00, :15, :30, :45). Ends are kept. Slots that
+ * rounding leaves empty are dropped.
+ *
+ * Aligns in UTC: every real time zone's offset is a whole number of quarter
+ * hours, so a UTC quarter hour is a quarter hour on the user's clock too.
+ */
+export function alignSlotStarts(slots: Interval[], stepMinutes: number): Interval[] {
+  const step = stepMinutes * MINUTE_MS;
+  const out: Interval[] = [];
+  for (const s of slots) {
+    const start = Math.ceil(s.start.getTime() / step) * step;
+    if (start < s.end.getTime()) out.push({ start: new Date(start), end: s.end });
+  }
+  return out;
+}
+
+/**
  * Fits `minutes` of work into free slots (sorted by start).
  *
  * 1. The earliest slot that holds the whole task.
