@@ -77,3 +77,23 @@ export function startOfLocalDay(date: string, timeZone: string): Date {
   if (candidates.length === 0) throw new RangeError(`Could not find the start of ${date} in ${timeZone}`);
   return new Date(Math.min(...candidates));
 }
+
+const TIME_RE = /^(\d{2}):(\d{2})$/;
+
+/**
+ * The UTC instant of a local wall-clock time ("YYYY-MM-DD" + "HH:mm") in `timeZone`.
+ * A time skipped by a DST change maps to the instant just after the jump
+ * (02:30 on a spring-forward night becomes 03:30); a time that happens twice
+ * maps to the first one.
+ */
+export function localDateTimeToUtc(date: string, time: string, timeZone: string): Date {
+  const [y, m, d] = parseDate(date);
+  const t = TIME_RE.exec(time);
+  if (!t || Number(t[1]) > 23 || Number(t[2]) > 59) throw new RangeError(`Invalid time "${time}", expected HH:mm`);
+  const wall = Date.UTC(y, m - 1, d, Number(t[1]), Number(t[2]));
+
+  const candidates = [wall - offsetMs(wall - DAY_MS, timeZone), wall - offsetMs(wall + DAY_MS, timeZone)];
+  const exact = candidates.filter((c) => wallClockMs(c, timeZone) === wall);
+  // No exact match means the time doesn't exist; the larger candidate lands just after the jump.
+  return new Date(exact.length ? Math.min(...exact) : Math.max(...candidates));
+}

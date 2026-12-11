@@ -17,13 +17,15 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "googleapis": "^190.0.0",
     "next": "16.4.5",
     "postgres": "^4.1.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
