@@ -2,8 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/lib/db/client";
-import { account, googleSyncState } from "@/lib/db/schema";
-import { syncCalendar } from "@/lib/google/sync";
+import { account } from "@/lib/db/schema";
+import { refreshCalendars } from "@/server/calendar-refresh";
 import { connectGoogleCalendars } from "@/server/google-connect";
 import { syncBlocksToGoogle } from "@/server/google-write-back";
 import { replan } from "@/server/replan";
@@ -17,8 +17,9 @@ export const maxDuration = 60;
  * For every user with a linked Google account:
  * 1. Renew watch channels that expire within 48h, and set up any calendar that
  *    was never connected (connectGoogleCalendars is idempotent).
- * 2. Run an incremental sync for each calendar as a safety net, in case a push
- *    notification was lost.
+ * 2. Refresh every blocking calendar as a safety net, in case a push
+ *    notification was lost: an incremental sync for normal calendars, and fresh
+ *    busy times for free/busy-only ones (Google can't notify about those).
  * 3. Re-plan, even if nothing changed: `now` moved, so the 7-day window did
  *    too, and unfinished tasks from yesterday roll forward.
  * 4. Write changes to Google, retrying anything that failed earlier.
@@ -52,21 +53,10 @@ export async function GET(req: NextRequest) {
       summary.channelsCreated += connected.filter((c) => c.watch === "created").length;
       summary.errors += connected.filter((c) => c.error).length;
 
-      const calendars = await db
-        .select({ calendarId: googleSyncState.calendarId })
-        .from(googleSyncState)
-        .where(eq(googleSyncState.userId, userId));
-
-      for (const { calendarId } of calendars) {
-        try {
-          const result = await syncCalendar(userId, calendarId, now);
-          summary.calendarsSynced++;
-          if (result.availabilityChanged) summary.availabilityChanged++;
-        } catch (err) {
-          summary.errors++;
-          console.error("Cron sync failed", { userId, calendarId, err });
-        }
-      }
+      const refreshed = await refreshCalendars(userId, now);
+      summary.calendarsSynced += refreshed.calendarsChecked;
+      summary.errors += refreshed.errors;
+      if (refreshed.availabilityChanged) summary.availabilityChanged++;
 
       const plan = await replan(userId, "cron", now);
       summary.replanned++;

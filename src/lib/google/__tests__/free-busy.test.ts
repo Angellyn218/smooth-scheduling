@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   FREE_BUSY_MAX_CALENDARS,
   chunkCalendarIds,
+  freeBusyChanged,
+  freeBusyEventRows,
   isFreeBusyOnly,
   parseFreeBusyResponse,
 } from "../free-busy";
@@ -105,5 +107,47 @@ describe("parseFreeBusyResponse", () => {
   it("returns entries in request order", () => {
     const result = parseFreeBusyResponse({ calendars: { b: { busy: [] }, a: { busy: [] } } }, ["a", "b"]);
     expect(result.map((r) => r.calendarId)).toEqual(["a", "b"]);
+  });
+});
+
+describe("freeBusyEventRows", () => {
+  const busy = [{ start: new Date("2026-12-14T15:00:00Z"), end: new Date("2026-12-14T16:00:00Z") }];
+
+  it("saves busy times as untitled, opaque, timed events that block time", () => {
+    const [row] = freeBusyEventRows("team", busy);
+    expect(row).toMatchObject({
+      calendarId: "team",
+      title: null,
+      isAllDay: false,
+      start: busy[0]!.start,
+      end: busy[0]!.end,
+      transparency: "opaque",
+      status: "confirmed",
+      isAppManaged: false,
+    });
+  });
+
+  it("gives the same busy block the same ID every time", () => {
+    expect(freeBusyEventRows("team", busy)[0]?.googleEventId).toBe(freeBusyEventRows("team", busy)[0]?.googleEventId);
+    expect(freeBusyEventRows("team", busy)[0]?.googleEventId).toBe("freebusy:2026-12-14T15:00:00.000Z/2026-12-14T16:00:00.000Z");
+  });
+});
+
+describe("freeBusyChanged", () => {
+  const rows = freeBusyEventRows("team", [
+    { start: new Date("2026-12-14T15:00:00Z"), end: new Date("2026-12-14T16:00:00Z") },
+    { start: new Date("2026-12-14T18:00:00Z"), end: new Date("2026-12-14T19:00:00Z") },
+  ]);
+  const ids = rows.map((r) => r.googleEventId);
+
+  it("is false for the same busy times in any order", () => {
+    expect(freeBusyChanged([...ids].reverse(), rows)).toBe(false);
+    expect(freeBusyChanged([], [])).toBe(false);
+  });
+
+  it("is true when a busy time was added, removed or moved", () => {
+    expect(freeBusyChanged(ids.slice(1), rows)).toBe(true);
+    expect(freeBusyChanged([...ids, "freebusy:x"], rows)).toBe(true);
+    expect(freeBusyChanged([], rows)).toBe(true);
   });
 });

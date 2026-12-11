@@ -92,6 +92,8 @@ src/
 ### Re-planning
 - Any task add/edit/complete/delete triggers a re-plan automatically, with no approval step (US-17).
 - New or changed Google events also trigger a re-plan (US-25).
+- **After every task change**, a background step (after the response) checks Google for calendar changes the app hasn't heard about yet: an incremental sync of each calendar, plus fresh busy times for calendars shared as free/busy only (saved as `calendar_events` rows). If free time changed, it re-plans again; then it writes everything to Google.
+- **UI requirement (step 8):** while that background step runs, the screen must show it, e.g. a small "Checking your calendar…" indicator, and poll `getCalendarCheckStatusAction` (every 1–2 s) with the `calendarCheckStartedAt` the action returned. When it reports done, refetch the schedule and show any extra moves in the "what moved" toast.
 - Every re-plan produces a "what moved" summary (old → new time) (US-18) and supports one-step undo (US-19).
 - Undo reverses the **latest task change** (add, edit, complete, delete, lock, unlock) and re-plans, so tasks move back. Only one step, once. Calendar-driven re-plans are never undone, but don't block undoing the task change before them. A task change and its re-plan commit in one transaction.
 - Completing a task frees its time (US-20).

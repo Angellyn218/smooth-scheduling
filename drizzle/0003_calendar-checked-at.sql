@@ -1,0 +1,1 @@
+ALTER TABLE "user_settings" ADD COLUMN "calendar_checked_at" timestamp with time zone;
