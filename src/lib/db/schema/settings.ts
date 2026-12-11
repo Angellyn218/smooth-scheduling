@@ -13,7 +13,7 @@ export const userSettings = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** IANA zone, e.g. America/Los_Angeles. Drives day boundaries and all-day events. */
     timeZone: text("time_zone").notNull().default("UTC"),
-    bufferMinutes: integer("buffer_minutes").notNull().default(10),
+    bufferMinutes: integer("buffer_minutes").notNull().default(15),
     planningWindowDays: integer("planning_window_days").notNull().default(7),
     minChunkMinutes: integer("min_chunk_minutes").notNull().default(15),
     /** Calendars that count as busy; others (Holidays, Birthdays…) are ignored. */
