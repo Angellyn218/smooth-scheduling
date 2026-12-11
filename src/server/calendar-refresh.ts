@@ -49,6 +49,7 @@ export async function classifyCalendars(
  */
 export async function refreshCalendars(userId: string, now: Date = new Date()): Promise<RefreshResult> {
   const result: RefreshResult = { availabilityChanged: false, calendarsChecked: 0, errors: 0, notConnected: false };
+  const startedAt = Date.now();
   try {
     await db.insert(userSettings).values({ userId }).onConflictDoNothing();
     const [settings] = await db
@@ -90,6 +91,7 @@ export async function refreshCalendars(userId: string, now: Date = new Date()): 
   } finally {
     await db.update(userSettings).set({ calendarCheckedAt: new Date() }).where(eq(userSettings.userId, userId));
   }
+  console.info("Calendar check done", { userId, ...result, ms: Date.now() - startedAt });
   return result;
 }
 
@@ -123,6 +125,7 @@ export function checkCalendarsInBackground(userId: string, firstPlan: ReplanResu
       if (refreshed.availabilityChanged) {
         const second = await replan(userId, "google_webhook");
         deleted.push(...second.deletedGoogleEventIds);
+        console.info("Re-planned after calendar check", { userId, moved: second.moved.length, flagged: second.flagged.length });
       }
     } catch (err) {
       console.error("Background calendar check failed", { userId, err });
