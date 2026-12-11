@@ -4,6 +4,8 @@ import { NextResponse, after, type NextRequest } from "next/server";
 import { db } from "@/lib/db/client";
 import { googleSyncState } from "@/lib/db/schema";
 import { syncCalendar } from "@/lib/google/sync";
+import { syncBlocksToGoogle } from "@/server/google-write-back";
+import { replan } from "@/server/replan";
 
 /**
  * Google Calendar push notifications (US-25).
@@ -57,12 +59,15 @@ export async function POST(req: NextRequest) {
       // Idempotent: a duplicate notification finds no new changes past the sync token.
       const result = await syncCalendar(userId, calendarId);
       if (result.availabilityChanged) {
-        // TODO: trigger a debounced re-plan (server/replan.ts) once it exists.
+        // A burst of notifications runs these one after another (per-user lock),
+        // and a re-plan with nothing new is a no-op.
+        const plan = await replan(userId, "google_webhook");
+        await syncBlocksToGoogle(userId, { deletedGoogleEventIds: plan.deletedGoogleEventIds });
       }
     } catch (err) {
       // Already answered 200, so Google won't retry. The next notification
       // (or the daily cron) picks up from the last saved sync token.
-      console.error("Google calendar sync failed", { userId, calendarId, err });
+      console.error("Google calendar sync or re-plan failed", { userId, calendarId, err });
     }
   });
 

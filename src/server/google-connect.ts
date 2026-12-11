@@ -4,6 +4,7 @@ import { db } from "@/lib/db/client";
 import { googleSyncState, userSettings } from "@/lib/db/schema";
 import { stopChannel, watchCalendar } from "@/lib/google/calendar";
 import { syncCalendar } from "@/lib/google/sync";
+import { classifyCalendars } from "./calendar-refresh";
 
 /**
  * Renew a watch channel when it has less than this long to live. 48h because
@@ -24,7 +25,8 @@ export type CalendarConnectResult = {
 const inFlight = new Map<string, Promise<CalendarConnectResult[]>>();
 
 /**
- * Makes sure each of the user's blocking calendars is synced and watched (US-25).
+ * Makes sure each of the user's blocking calendars is synced and watched (US-25),
+ * except free/busy-only ones, which Google won't sync or watch.
  *
  * Idempotent and cheap when everything is already set up (one DB read per
  * calendar), so it's safe to call on every sign-in and from the daily cron to
@@ -39,7 +41,8 @@ export function connectGoogleCalendars(userId: string, now: Date = new Date()): 
 }
 
 async function connect(userId: string, now: Date): Promise<CalendarConnectResult[]> {
-  const calendarIds = await getBlockingCalendarIds(userId);
+  // Free/busy-only calendars can't be synced or watched; refreshCalendars reads their busy times instead.
+  const { eventCalendars: calendarIds } = await classifyCalendars(userId, await getBlockingCalendarIds(userId));
   const webhookUrl = getWebhookUrl();
   const results: CalendarConnectResult[] = [];
 

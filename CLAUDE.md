@@ -74,11 +74,12 @@ src/
 - Any time not covered by an event is available; there are no working hours in the MVP (US-27).
 - **All-day Google events block the entire day** (US-22).
 - **Buffer: 15 minutes** (default) before and after every event and scheduled task (US-06, US-07). Subtract buffers before computing free slots.
+- **Scheduled tasks start on quarter hours** (:00, :15, :30, :45 on the user's clock), rounded up after buffers. Locked tasks and events keep their exact times.
 
 ### Priority
 - Score **1 = highest, 5 = lowest** (US-12).
-- A task with a deadline **less than 24 hours away** outranks every task scored 2–5 (US-13).
-- A score-1 task keeps its place, but if it is longer than the urgent task's duration + 1 hour, it is split so the urgent task fits before its deadline (US-13). *(The "+1 hour" interpretation is pending confirmation.)*
+- A task with a deadline **less than 24 hours away** is urgent and outranks every other task, score 1 included. Urgent tasks go soonest-deadline first (US-13).
+- An urgent task aims to **finish at least 1 hour before its deadline**; if that can't fit, it falls back to the real deadline before being flagged. Displaced tasks (score 1 included) move to the next free time, which may be tomorrow (US-13).
 - Tasks without a deadline rank on score alone. Ties go to the earlier deadline (US-14).
 - Higher-priority tasks may bump lower-priority tasks later; events and locked tasks are never bumped (US-15).
 
@@ -91,7 +92,10 @@ src/
 ### Re-planning
 - Any task add/edit/complete/delete triggers a re-plan automatically, with no approval step (US-17).
 - New or changed Google events also trigger a re-plan (US-25).
+- **After every task change**, a background step (after the response) checks Google for calendar changes the app hasn't heard about yet: an incremental sync of each calendar, plus fresh busy times for calendars shared as free/busy only (saved as `calendar_events` rows). If free time changed, it re-plans again; then it writes everything to Google.
+- **UI requirement (step 8):** while that background step runs, the screen must show it, e.g. a small "Checking your calendar…" indicator, and poll `getCalendarCheckStatusAction` (every 1–2 s) with the `calendarCheckStartedAt` the action returned. When it reports done, refetch the schedule and show any extra moves in the "what moved" toast.
 - Every re-plan produces a "what moved" summary (old → new time) (US-18) and supports one-step undo (US-19).
+- Undo reverses the **latest task change** (add, edit, complete, delete, lock, unlock) and re-plans, so tasks move back. Only one step, once. Calendar-driven re-plans are never undone, but don't block undoing the task change before them. A task change and its re-plan commit in one transaction.
 - Completing a task frees its time (US-20).
 - Never silently drop a task. Anything that can't fit in the window or before its deadline is returned as flagged.
 

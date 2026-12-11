@@ -1,4 +1,5 @@
 import type { calendar_v3 } from "googleapis";
+import type { CalendarEventRow } from "./sync-plan";
 
 /**
  * Pure helpers for the FreeBusy endpoint. No I/O here, so tests can import it directly.
@@ -66,4 +67,38 @@ export function parseFreeBusyResponse(
     const errors = (entry.errors ?? []).map((e) => e.reason ?? "unknown");
     return { calendarId, busy, errors };
   });
+}
+
+/** Prefix for the IDs of busy blocks saved from FreeBusy (they have no Google event ID). */
+export const FREE_BUSY_ID_PREFIX = "freebusy:";
+
+/**
+ * Busy intervals as calendar_events rows, so re-plans read them like any other
+ * event without calling Google. IDs come from the times, so the same busy
+ * blocks always produce the same rows.
+ */
+export function freeBusyEventRows(calendarId: string, busy: BusyInterval[]): CalendarEventRow[] {
+  return busy.map((b) => ({
+    googleEventId: `${FREE_BUSY_ID_PREFIX}${b.start.toISOString()}/${b.end.toISOString()}`,
+    calendarId,
+    title: null,
+    isAllDay: false,
+    start: b.start,
+    end: b.end,
+    startDate: null,
+    endDate: null,
+    transparency: "opaque",
+    responseStatus: null,
+    status: "confirmed",
+    isAppManaged: false,
+    recurringEventId: null,
+    googleUpdatedAt: null,
+  }));
+}
+
+/** Whether saved busy rows differ from fresh ones (compared by their time-based IDs). */
+export function freeBusyChanged(savedIds: string[], fresh: CalendarEventRow[]): boolean {
+  const a = [...savedIds].sort().join("|");
+  const b = fresh.map((r) => r.googleEventId).sort().join("|");
+  return a !== b;
 }

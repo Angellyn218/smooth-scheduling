@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
 import { user } from "./auth";
-import { timestamps } from "./columns";
+import { timestamps, utc } from "./columns";
 import type { AvailableHours } from "./json-types";
 
 /** One row per user. */
@@ -21,6 +21,11 @@ export const userSettings = pgTable(
       .array()
       .notNull()
       .default(sql`'{primary}'::text[]`),
+    /**
+     * When the background calendar check after a task change last finished.
+     * The UI polls this to know when to stop showing "Checking your calendar…".
+     */
+    calendarCheckedAt: utc("calendar_checked_at"),
     /** Unused until FV-05; null = available any time. */
     availableHours: jsonb("available_hours").$type<AvailableHours>(),
     ...timestamps(),

@@ -23,11 +23,11 @@ Anything with a set time is an event and never moves; anything without one is a 
 
 ### Buffer time
 
-Every scheduled item gets a 10-minute buffer in the MVP; changing it is a future feature.
+Every scheduled item gets a 15-minute buffer by default in the MVP; changing it is a future feature.
 
 | ID | User story | Acceptance criteria |
 | --- | --- | --- |
-| US-06 | As a user, I want 10 minutes of buffer between scheduled items, so I'm not rushing from one thing to the next. | The scheduler leaves at least 10 minutes between any task and the event or task next to it. |
+| US-06 | As a user, I want 15 minutes of default buffer between scheduled items, so I'm not rushing from one thing to the next. | The scheduler leaves at least 15 minutes between any task and the event or task next to it. |
 | US-07 | As a user, I want buffers counted when finding free time, so tasks never overlap the gap I need. | Free slots are calculated after subtracting buffers on both sides of each event. |
 
 ### Task splitting
@@ -48,7 +48,7 @@ Priority combines the 1–5 score with how close the deadline is, so urgent low-
 | ID | User story | Acceptance criteria |
 | --- | --- | --- |
 | US-12 | As a user, I want to rate each task 1–5, so the app knows what matters most to me. | Score is required; 1 is highest, 5 is lowest. |
-| US-13 | As a user, I want deadlines to raise a task's urgency as they approach, so nothing important slips. | A task due in under 24 hours outranks every task scored 2–5. A score-1 task keeps its place, but if it is longer than the urgent task's duration + 1 hour, it is split so the urgent task fits before its deadline. Tasks with no deadline rank on score alone. |
+| US-13 | As a user, I want deadlines to raise a task's urgency as they approach, so nothing important slips. | A task due in under 24 hours is urgent and outranks every other task, score 1 included; urgent tasks go soonest-deadline first. An urgent task is scheduled to finish at least 1 hour before its deadline when it fits, otherwise by the deadline itself. Tasks it displaces move to the next free time, which may be tomorrow. Tasks with no deadline rank on score alone. |
 | US-14 | As a user, I want higher-priority tasks placed earlier, so my best time goes to the most important work. | Tasks are scheduled in order of combined priority; ties go to the earlier deadline. |
 | US-15 | As a user, I want lower-priority tasks bumped when a higher-priority one needs the space. | A higher-priority task can push lower-priority tasks later; events are never bumped. |
 | US-16 | As a user, I want to be told when a task can't be scheduled before its deadline. | The task is flagged with a visible warning instead of being dropped silently. |
